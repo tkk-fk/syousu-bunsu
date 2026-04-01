@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>しょうすう と ぶんすう くらべ</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  font-family:'Zen Maru Gothic',sans-serif;
+  background:#FFF5E6;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:14px 12px 60px;
+  gap:12px;
+  overflow-x:hidden;
+  touch-action:pan-y;
+  -webkit-user-select:none;
+  user-select:none;
+}
+
+h1{
+  font-size:clamp(1.1rem,5vw,1.5rem);
+  color:#1a1a2e;
+  text-align:center;
+  margin-top:4px;
+}
+
+.subtitle{
+  font-size:.78rem;
+  color:#888;
+  text-align:center;
+  margin-top:-4px;
+}
+
+/* ===== 目盛りバー ===== */
+#scale-wrap{
+  width:100%;
+  max-width:560px;
+  height:36px;
+  margin-bottom:-4px;
+}
+#scale-bar{
+  display:flex;
+  justify-content:space-between;
+  height:100%;
+  align-items:flex-start;
+  padding:0 2px;
+}
+.scale-tick{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1px;
+}
+.scale-frac{
+  font-size:.68rem;
+  color:#555;
+  font-weight:700;
+  line-height:1;
+}
+.scale-dec{
+  font-size:.58rem;
+  color:#aaa;
+  line-height:1;
+}
+
+/* ===== FRAME ===== */
+#frame-wrap{width:100%;max-width:560px}
+#frame{
+  width:100%;
+  border:3px solid #555;
+  border-radius:6px;
+  overflow:hidden;
+  background:#fff;
+}
+
+.row{
+  display:flex;
+  height:68px;
+  border-bottom:2px solid #ddd;
+  position:relative;
+}
+.row:last-child{border-bottom:none}
+
+.tile{
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-right:2px solid rgba(0,0,0,.15);
+  flex-shrink:0;
+  overflow:hidden;
+  touch-action:none;
+}
+.tile:last-child{border-right:none}
+
+/* 分数タイル：斜めストライプで差別化 */
+.tile-frac{
+  background-image:repeating-linear-gradient(
+    -45deg,
+    transparent 0, transparent 8px,
+    rgba(255,255,255,.22) 8px, rgba(255,255,255,.22) 10px
+  );
+}
+
+.row-empty{flex:1;background:#fafafa}
+
+#frame-hint{
+  height:68px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#ccc;
+  font-size:.85rem;
+}
+
+/* 小数ラベル（黒文字） */
+.dec-label{
+  font-size:inherit;
+  font-weight:900;
+  color:rgba(0,0,0,.75);
+  letter-spacing:-.01em;
+}
+
+/* 分数ラベル（縦並び・白文字） */
+.frac-label{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  line-height:1.15;
+  color:rgba(255,255,255,.95);
+  font-weight:900;
+}
+.frac-label .fn{
+  border-bottom:2px solid rgba(255,255,255,.75);
+  padding:0 3px 1px;
+  font-size:.85em;
+  min-width:12px;
+  text-align:center;
+}
+.frac-label .fd{
+  padding:1px 3px 0;
+  font-size:.85em;
+}
+
+/* 行の合計表示 */
+.row-sum{
+  position:absolute;
+  right:6px;
+  top:50%;
+  transform:translateY(-50%);
+  font-size:.64rem;
+  font-weight:900;
+  color:rgba(0,0,0,.55);
+  pointer-events:none;
+  background:rgba(255,255,255,.92);
+  border-radius:4px;
+  padding:2px 5px;
+  white-space:nowrap;
+  border:1px solid rgba(0,0,0,.08);
+}
+.row-full .row-sum{color:#2e7d32;border-color:rgba(46,125,50,.25)}
+
+/* ===== CONTROLS ===== */
+#controls{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:center;
+  width:100%;
+  max-width:560px;
+}
+.btn{
+  padding:12px 20px;
+  min-height:48px;
+  border:none;
+  border-radius:999px;
+  font-family:inherit;
+  font-size:.9rem;
+  font-weight:700;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .12s,box-shadow .12s;
+  box-shadow:0 3px 0 rgba(0,0,0,.18);
+}
+.btn:active{
+  transform:translateY(2px);
+  box-shadow:0 1px 0 rgba(0,0,0,.18);
+  filter:brightness(.88);
+}
+#btn-new{background:#43A047;color:#fff}
+#btn-undo{background:#FB8C00;color:#fff}
+#btn-clear{background:#E53935;color:#fff}
+
+/* ===== PALETTE ===== */
+#pal-wrap{
+  width:100%;
+  max-width:560px;
+  background:#fff;
+  border-radius:16px;
+  padding:12px 10px 12px;
+  box-shadow:0 2px 16px rgba(0,0,0,.09);
+}
+
+.pal-header{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:.75rem;
+  font-weight:700;
+  color:#555;
+  margin-bottom:7px;
+  padding-left:2px;
+}
+.pal-header-badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:#f0f0f0;
+  border-radius:6px;
+  padding:1px 7px;
+  font-size:.72rem;
+  letter-spacing:.03em;
+}
+.pal-header-badge.dec{ background:#FFE0E6; color:#C2185B; }
+.pal-header-badge.frac{ background:#E3F0FF; color:#1565C0; }
+
+.pal-divider{
+  border:none;
+  border-top:1px dashed #eee;
+  margin:10px 0;
+}
+
+.pal-section{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+
+/* パレットタイル共通 */
+.ptile{
+  height:64px;
+  min-width:48px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:8px;
+  border:2px solid rgba(0,0,0,.2);
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .12s,box-shadow .12s;
+  position:relative;
+  box-shadow:0 3px 0 rgba(0,0,0,.15);
+  font-weight:900;
+  overflow:hidden;
+}
+.ptile:hover{transform:translateY(-3px);box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.ptile:active{
+  transform:scale(.89) translateY(2px);
+  box-shadow:0 1px 0 rgba(0,0,0,.15);
+  filter:brightness(.88);
+}
+
+/* 小数パレット */
+.ptile-dec{ color:rgba(0,0,0,.72); }
+.ptile-bar{
+  position:absolute;
+  left:0;top:0;bottom:0;
+  border-radius:6px 0 0 6px;
+  pointer-events:none;
+}
+.ptile-lbl{
+  position:relative;
+  z-index:1;
+  color:rgba(0,0,0,.72);
+}
+
+/* 分数パレット */
+.ptile-frac-lbl{
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  line-height:1.15;
+  color:rgba(255,255,255,.95);
+  font-weight:900;
+  font-size:.85rem;
+}
+.ptile-frac-lbl .fn{
+  border-bottom:2px solid rgba(255,255,255,.75);
+  padding:0 3px 1px;
+  text-align:center;
+  min-width:10px;
+}
+.ptile-frac-lbl .fd{
+  padding:1px 3px 0;
+  text-align:center;
+}
+
+/* 分数パレットタイル：斜めストライプ（控えめ） */
+.ptile-frac-tile{
+  background-image:repeating-linear-gradient(
+    -45deg,
+    transparent 0, transparent 10px,
+    rgba(255,255,255,.15) 10px, rgba(255,255,255,.15) 12px
+  );
+}
+
+/* Animations */
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  15%{transform:translateX(-8px)}
+  35%{transform:translateX(8px)}
+  55%{transform:translateX(-5px)}
+  75%{transform:translateX(5px)}
+}
+.shake{animation:shake .32s ease}
+
+@keyframes popIn{
+  from{transform:scaleX(0);opacity:.5}
+  to{transform:scaleX(1);opacity:1}
+}
+.tile-new{
+  transform-origin:left center;
+  animation:popIn .18s ease;
+}
+</style>
+</head>
+<body>
+
+<h1>📊 しょうすう と ぶんすう くらべ</h1>
+<p class="subtitle">タイルをならべて、おおきさを くらべよう！</p>
+
+<div id="scale-wrap">
+  <div id="scale-bar">
+    <div class="scale-tick"><span class="scale-frac">0</span></div>
+    <div class="scale-tick">
+      <span class="scale-frac">1/4</span>
+      <span class="scale-dec">0.25</span>
+    </div>
+    <div class="scale-tick">
+      <span class="scale-frac">1/2</span>
+      <span class="scale-dec">0.5</span>
+    </div>
+    <div class="scale-tick">
+      <span class="scale-frac">3/4</span>
+      <span class="scale-dec">0.75</span>
+    </div>
+    <div class="scale-tick"><span class="scale-frac">1</span></div>
+  </div>
+</div>
+
+<div id="frame-wrap">
+  <div id="frame"></div>
+</div>
+
+<div id="controls">
+  <button class="btn" id="btn-new">＋ あたらしい行</button>
+  <button class="btn" id="btn-undo">← もどす</button>
+  <button class="btn" id="btn-clear">🗑 ぜんぶけす</button>
+</div>
+
+<div id="pal-wrap">
+  <div class="pal-header">
+    <span class="pal-header-badge dec">小数</span>
+    しょうすう
+  </div>
+  <div class="pal-section" id="pal-dec"></div>
+
+  <hr class="pal-divider">
+
+  <div class="pal-header">
+    <span class="pal-header-badge frac">分数</span>
+    ぶんすう
+  </div>
+  <div class="pal-section" id="pal-frac"></div>
+</div>
+
+<script>
+// ===== 有理数演算（浮動小数点誤差なし） =====
+function gcd(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b) { const t = b; b = a % b; a = t; }
+  return a || 1;
+}
+function simplify(num, den) {
+  const g = gcd(num, den);
+  return { num: num / g, den: den / g };
+}
+function addFrac(f1, f2) {
+  const num = f1.num * f2.den + f2.num * f1.den;
+  const den = f1.den * f2.den;
+  return simplify(num, den);
+}
+function fracEq1(f)  { return f.num === f.den; }
+function fracGt1(f)  { return f.num > f.den; }
+function rowSum(row) { return row.reduce((s, t) => addFrac(s, t), { num: 0, den: 1 }); }
+
+// 有限小数かどうか（分母が 2 と 5 の積のみ）
+function isTerminating(den) {
+  while (den % 2 === 0) den /= 2;
+  while (den % 5 === 0) den /= 5;
+  return den === 1;
+}
+
+// ===== タイルデータ =====
+// 小数タイル（明るい暖色系・黒ラベル）
+const DECS = [
+  { num:1,   den:1,   label:'1',    c:'#E91E63', type:'d' },
+  { num:1,   den:2,   label:'0.5',  c:'#F44336', type:'d' },
+  { num:1,   den:4,   label:'0.25', c:'#FF9800', type:'d' },
+  { num:1,   den:5,   label:'0.2',  c:'#FDD835', type:'d' },
+  { num:1,   den:10,  label:'0.1',  c:'#66BB6A', type:'d' },
+  { num:3,   den:4,   label:'0.75', c:'#26C6DA', type:'d' },
+  { num:2,   den:5,   label:'0.4',  c:'#42A5F5', type:'d' },
+  { num:3,   den:10,  label:'0.3',  c:'#7986CB', type:'d' },
+  { num:1,   den:20,  label:'0.05', c:'#F48FB1', type:'d' },
+  { num:1,   den:100, label:'0.01', c:'#CE93D8', type:'d' },
+];
+
+// 分数タイル（深い寒色系・白ラベル）
+const FRACS = [
+  { num:1, den:2,  c:'#1565C0', type:'f' },  // 1/2
+  { num:1, den:4,  c:'#006064', type:'f' },  // 1/4
+  { num:3, den:4,  c:'#4A148C', type:'f' },  // 3/4
+  { num:1, den:5,  c:'#1B5E20', type:'f' },  // 1/5
+  { num:2, den:5,  c:'#B71C1C', type:'f' },  // 2/5
+  { num:3, den:5,  c:'#E65100', type:'f' },  // 3/5
+  { num:4, den:5,  c:'#827717', type:'f' },  // 4/5
+  { num:1, den:10, c:'#37474F', type:'f' },  // 1/10
+  { num:1, den:3,  c:'#880E4F', type:'f' },  // 1/3
+  { num:2, den:3,  c:'#4527A0', type:'f' },  // 2/3
+];
+
+let rows     = [];
+let newTileId = null;
+
+// ===== ユーティリティ =====
+function tileFS(pct) {
+  if (pct >= 25) return '1rem';
+  if (pct >= 15) return '.88rem';
+  if (pct >= 8)  return '.78rem';
+  return '.68rem';
+}
+
+function sumText(row) {
+  if (!row.length) return '';
+  const sum = rowSum(row);
+  if (fracEq1(sum)) return '= 1 ✓';
+  const { num, den } = sum;
+  const fracStr = `${num}/${den}`;
+  const val = num / den;
+  if (isTerminating(den)) {
+    const decStr = parseFloat(val.toFixed(8)).toString();
+    // 分数表記と小数表記が同じなら片方だけ
+    return fracStr === decStr ? `= ${decStr}` : `= ${fracStr} = ${decStr}`;
+  } else {
+    return `= ${fracStr} ≈ ${val.toFixed(3)}`;
+  }
+}
+
+// ===== フレーム描画 =====
+function renderFrame() {
+  const frame = document.getElementById('frame');
+  frame.innerHTML = '';
+
+  if (!rows.length) {
+    frame.innerHTML = '<div id="frame-hint">↓ したの タイルをえらんでね！</div>';
+    newTileId = null;
+    return;
+  }
+
+  rows.forEach(row => {
+    const sum    = rowSum(row);
+    const isFull = fracEq1(sum);
+
+    const rd = document.createElement('div');
+    rd.className = 'row' + (isFull ? ' row-full' : '');
+
+    row.forEach(t => {
+      const pct   = t.num / t.den * 100;
+      const isFrac = t.type === 'f';
+      const fs    = tileFS(pct);
+
+      const td = document.createElement('div');
+      td.className = 'tile'
+        + (isFrac ? ' tile-frac' : '')
+        + (t.id === newTileId ? ' tile-new' : '');
+      td.style.width      = pct + '%';
+      td.style.background = t.c;
+      td.style.fontSize   = fs;
+
+      if (isFrac) {
+        td.innerHTML = `<div class="frac-label"><span class="fn">${t.num}</span><span class="fd">${t.den}</span></div>`;
+      } else {
+        td.innerHTML = `<span class="dec-label">${t.label}</span>`;
+      }
+      rd.appendChild(td);
+    });
+
+    if (!isFull) {
+      const sp = document.createElement('div');
+      sp.className = 'row-empty';
+      rd.appendChild(sp);
+    }
+
+    const sumEl = document.createElement('div');
+    sumEl.className = 'row-sum';
+    sumEl.textContent = sumText(row);
+    rd.appendChild(sumEl);
+
+    frame.appendChild(rd);
+  });
+
+  newTileId = null;
+}
+
+// ===== パレット描画 =====
+function renderPalette() {
+  // --- 小数 ---
+  const palDec = document.getElementById('pal-dec');
+  DECS.forEach(d => {
+    const pct       = d.num / d.den * 100;
+    const displayPct = pct <= 5 ? 10 : pct;
+    const fs        = tileFS(pct);
+
+    const el = document.createElement('div');
+    el.className  = 'ptile ptile-dec';
+    el.style.width    = `calc(${displayPct}% - 4px)`;
+    el.style.fontSize = fs;
+
+    if (pct <= 5) {
+      // 小さいタイル：白背景＋カラーバー
+      el.style.background = '#fff';
+      const bar = document.createElement('div');
+      bar.className     = 'ptile-bar';
+      bar.style.width   = Math.round(pct / displayPct * 100) + '%';
+      bar.style.background = d.c;
+      const lbl = document.createElement('span');
+      lbl.className   = 'ptile-lbl';
+      lbl.textContent = d.label;
+      el.appendChild(bar);
+      el.appendChild(lbl);
+    } else {
+      el.style.background = d.c;
+      el.textContent      = d.label;
+    }
+
+    el.addEventListener('click', () => addTile(d));
+    palDec.appendChild(el);
+  });
+
+  // --- 分数 ---
+  const palFrac = document.getElementById('pal-frac');
+  FRACS.forEach(d => {
+    const pct = d.num / d.den * 100;
+    const fs  = tileFS(pct);
+
+    const el = document.createElement('div');
+    el.className      = 'ptile ptile-frac-tile';
+    el.style.width    = `calc(${pct}% - 4px)`;
+    el.style.fontSize = fs;
+    el.style.background = d.c;
+
+    el.innerHTML = `<div class="ptile-frac-lbl">
+      <span class="fn">${d.num}</span>
+      <span class="fd">${d.den}</span>
+    </div>`;
+
+    el.addEventListener('click', () => addTile(d));
+    palFrac.appendChild(el);
+  });
+}
+
+// ===== タイル追加 =====
+function addTile(d) {
+  // 最終行が満杯 or 行なし → 新しい行
+  if (!rows.length || fracEq1(rowSum(rows[rows.length - 1]))) {
+    rows.push([]);
+  }
+
+  const last   = rows[rows.length - 1];
+  const curSum = rowSum(last);
+  const newSum = addFrac(curSum, d);
+
+  if (fracGt1(newSum)) {
+    // はみ出す → シェイク
+    const frameEl = document.getElementById('frame');
+    frameEl.classList.remove('shake');
+    void frameEl.offsetWidth;
+    frameEl.classList.add('shake');
+    return;
+  }
+
+  newTileId = Date.now() + Math.random();
+  last.push({ ...d, id: newTileId });
+  renderFrame();
+}
+
+// ===== ボタン =====
+document.getElementById('btn-new').addEventListener('click', () => {
+  if (rows.length && rowSum(rows[rows.length - 1]).num === 0) return;
+  rows.push([]);
+  renderFrame();
+});
+document.getElementById('btn-undo').addEventListener('click', () => {
+  if (!rows.length) return;
+  const last = rows[rows.length - 1];
+  if (!last.length) {
+    rows.pop();
+  } else {
+    last.pop();
+    if (!last.length) rows.pop();
+  }
+  renderFrame();
+});
+document.getElementById('btn-clear').addEventListener('click', () => {
+  rows = [];
+  renderFrame();
+});
+
+// ===== 初期化 =====
+renderFrame();
+renderPalette();
+window.addEventListener('resize', renderFrame);
+</script>
+</body>
+</html>
